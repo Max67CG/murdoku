@@ -88,8 +88,8 @@ function rowText(n, r) {
   return `war in der ${ORD[n - 1 - r]} Reihe von unten`;
 }
 function colText(n, c) {
-  if (c === 0) return 'war ganz links';
-  if (c === n - 1) return 'war ganz rechts';
+  if (c === 0) return 'war in der Spalte ganz links';
+  if (c === n - 1) return 'war in der Spalte ganz rechts';
   if (c < n / 2) return `war in der ${ORD[c]} Spalte von links`;
   return `war in der ${ORD[n - 1 - c]} Spalte von rechts`;
 }
@@ -384,7 +384,7 @@ export function countSolutions(puz, clues, limit = 2) {
   return found;
 }
 
-// Tipp: welche noch nicht gesetzte Person lässt sich jetzt am leichtesten bestimmen?
+// Tipp: zeigt, worauf man achten soll, ohne die Lösung zu verraten. Nie über das Opfer.
 export function nextHint(puz, placed) {
   const fixed = Object.entries(placed).map(([p, c]) => [Number(p), c]);
   const g = geo(puz);
@@ -392,10 +392,38 @@ export function nextHint(puz, placed) {
   fixpoint(g, D, puz.c, 3, null);
   let best = -1, bestN = 1e9;
   for (let p = 0; p < D.length; p++) {
-    if (placed[p] !== undefined) continue;
+    if (placed[p] !== undefined || p === puz.v) continue;
     const k = count(D[p]);
     if (k > 0 && k < bestN) { bestN = k; best = p; }
   }
-  if (best < 0) best = [...Array(D.length).keys()].find((p) => placed[p] === undefined);
-  return best;
+  if (best < 0) return { p: -1, cells: [], text: 'Alle Verdächtigen stehen. Das Opfer lag in der einzigen Reihe und Spalte, in der noch niemand steht.' };
+  const cells = [];
+  for (let i = 0; i < g.N; i++) if (D[best][i]) cells.push(i);
+  const P = personName(puz, best);
+  if (bestN === 1) return { p: best, cells: [], text: `Schau dir ${P} genau an: Mit den Hinweisen und den Personen, die schon stehen, bleibt nur noch ein einziges Feld übrig. Welches?` };
+  return { p: best, cells, text: `${P} kann nur noch auf ${bestN} Feldern stehen. Sie sind grün markiert. Welcher Hinweis schließt die anderen aus?` };
+}
+
+// Erklärung, was ein Hinweis genau bedeutet
+export function clueExplain(puz, cl) {
+  const t = cl[1];
+  switch (t) {
+    case 'room': return 'Das Feld liegt in diesem Raum. Räume sind durch dicke Linien getrennt.';
+    case 'nroom': return 'Irgendwo, nur nicht in diesem Raum.';
+    case 'on': return 'Genau auf dem Feld mit diesem Möbelstück.';
+    case 'floor': return 'Auf einem Feld ganz ohne Möbelstück.';
+    case 'next': return 'Neben heißt: direkt darüber, darunter, links oder rechts, im selben Raum. Schräg zählt nicht, und durch eine Wand hindurch auch nicht.';
+    case 'row': return 'Reihen gehen waagerecht von links nach rechts. Gezählt wird ab dem oberen bzw. unteren Rand.';
+    case 'col': return 'Spalten gehen senkrecht von oben nach unten. „Ganz links“ ist die linke Spalte, „ganz rechts“ die rechte. Gezählt wird ab dem Rand.';
+    case 'above': return 'In irgendeiner Reihe weiter oben, die Spalte ist egal.';
+    case 'left': return 'In irgendeiner Spalte weiter links, die Reihe ist egal.';
+    case 'rows': return 'Genau so viele Reihen weiter oben, die Spalte ist egal.';
+    case 'diag': return 'Schräg neben heißt: diagonal direkt angrenzend, also eine Reihe und eine Spalte versetzt. Raum ist egal.';
+    case 'same': return 'Beide waren im gleichen Raum (es können noch andere dort gewesen sein).';
+    case 'nsame': return 'Die beiden waren in verschiedenen Räumen.';
+    case 'alone': return 'Niemand sonst war im selben Raum.';
+    case 'with': return 'Genau diese beiden waren im Raum, sonst niemand.';
+    case 'empty': return 'In diesem Raum stand überhaupt niemand.';
+  }
+  return '';
 }

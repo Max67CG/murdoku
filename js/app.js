@@ -1,6 +1,6 @@
 // Murdoku – App (Nutzer, Übersicht, Spiel). Alles bleibt lokal auf dem Gerät.
 import { FIGURES, OBJECTS, DIFFS, USER_COLORS, rankFor, SCENES } from './data.js';
-import { geo, roomInfo, clueText, clueCells, nextHint, personName } from './logic.js';
+import { geo, roomInfo, clueText, clueCells, clueExplain, nextHint, personName } from './logic.js';
 import { figureSVG, objectSVG, icon, GHOST } from './art.js';
 
 const app = document.getElementById('app');
@@ -359,6 +359,8 @@ function helpDialog(after) {
       <li>Auf <b>gelben</b> Möbeln darf jemand stehen, sitzen oder liegen. <b>Gestreifte</b> Felder sind blockiert.</li>
       <li>Über das <b>Opfer</b> gibt es keinen Hinweis. Wo es lag, findest du erst am Ende heraus: auf dem letzten freien Feld.</li>
       <li>Wenn alle stehen: Der Täter ist die einzige Person, die <b>allein mit dem Opfer</b> in einem Raum war.</li>
+      <li>Tippe einen <b>Hinweis</b> an: Dann leuchten die passenden Felder und du siehst, was genau gemeint ist. <b>Neben</b> heißt direkt darüber, darunter, links oder rechts im selben Raum, schräg zählt nicht. <b>Ganz links</b> heißt in der linken Spalte.</li>
+      <li>Der <b>Tipp</b> verrät keine Lösung, sondern zeigt dir, worauf du achten solltest.</li>
       <li>Tippe ein Feld an und dann eine Person. Mit <b>Notizen</b> merkst du dir, wer wo sein könnte, mit dem <b>Kreuz</b> markierst du Felder, wo niemand ist.</li>
       <li>Jede falsch gesetzte Person kostet einen Fehler. Nach <b>3 Fehlern</b> ist der Fall verloren.</li>
     </ol>
@@ -444,7 +446,7 @@ function renderGame() {
   const S = UD.settings;
   const cell = boardCellSize(n);
   const selRow = G.sel >= 0 ? Math.floor(G.sel / n) : -1, selCol = G.sel >= 0 ? G.sel % n : -1;
-  const hlCells = G.clueHL >= 0 ? new Set(clueCells(P, P.c[G.clueHL])) : null;
+  const hlCells = G.clueHL >= 0 ? new Set(clueCells(P, P.c[G.clueHL])) : G.hint && G.hint.cells.length ? new Set(G.hint.cells) : null;
   const placedAt = {}; for (const [p, c] of Object.entries(G.placed)) placedAt[c] = Number(p);
   const labelDone = new Set();
   const tints = ['#3B3570', '#5A2F63', '#2D4F66', '#2F5A48', '#5E4130', '#6A3350', '#3D5A2E', '#4A3F7A', '#30566B', '#5C4A22', '#2B5555', '#55305A'];
@@ -498,7 +500,8 @@ function renderGame() {
     const ps = [cl[0], ['above', 'left', 'rows', 'diag', 'same', 'nsame', 'with'].includes(cl[1]) ? cl[2] : -1].filter((x) => x >= 0);
     const done = ps.length ? ps.every((p) => G.placed[p] !== undefined) : allPlaced;
     const face = cl[0] >= 0 ? figureSVG(P.p[cl[0]], 36) : `<span class="gen">${icon('search', 18)}</span>`;
-    return `<li class="${done ? 'done' : ''}"><button class="${G.clueHL === idx ? 'hl' : ''}" data-act="clue" data-arg="${idx}">${face}<span class="txt">${esc(clueText(P, cl))}</span>${done ? `<span style="color:var(--mint)">${icon('check', 20)}</span>` : ''}</button></li>`;
+    const hl = G.clueHL === idx || (G.hint && G.hint.p >= 0 && !G.hint.cells.length && cl[0] === G.hint.p);
+    return `<li class="${done ? 'done' : ''}"><button class="${hl ? 'hl' : ''}" data-act="clue" data-arg="${idx}">${face}<span class="txt">${esc(clueText(P, cl))}${G.clueHL === idx ? `<small class="explain">${esc(clueExplain(P, cl))}</small>` : ''}</span>${done ? `<span style="color:var(--mint)">${icon('check', 20)}</span>` : ''}</button></li>`;
   }).join('');
   const skulls = [0, 1, 2].map((k) => k < G.mistakes
     ? `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3 6v3h10v-3c1.5-1 3-3 3-6a8 8 0 0 0-8-8z" fill="#FF6B6B"/><circle cx="9" cy="10.5" r="2" fill="#1E1633"/><circle cx="15" cy="10.5" r="2" fill="#1E1633"/></svg>`
@@ -530,6 +533,7 @@ function renderGame() {
         </div>
       </section>
       <aside class="side">
+        ${G.hint ? `<div class="hintbox">${icon('bulb', 22)}<div><div class="kicker">Tipp</div>${esc(G.hint.text)}</div></div>` : ''}
         <div class="story"><div class="kicker">Der Fall</div><p>${esc(P.st)}</p>
           <div class="victim">${figureSVG(P.p[P.v], 40)}<span><b>Opfer: ${esc(personName(P, P.v))}</b><br>Kein Hinweis verrät, wo. Das Opfer lag auf dem letzten freien Feld.</span></div></div>
         <h2>Hinweise</h2>
@@ -553,7 +557,7 @@ app.addEventListener('click', (e) => {
 
 function tapCell(i) {
   const g = geo(G.puz);
-  G.clueHL = -1;
+  G.clueHL = -1; G.hint = null;
   const occupied = Object.values(G.placed).includes(i);
   if (G.mode === 'cross') {
     if (occupied || !g.walk[i]) { G.sel = i; return renderGame(); }
@@ -790,15 +794,15 @@ const ACTIONS = {
   crossmode() { G.mode = G.mode === 'cross' ? 'place' : 'cross'; G.armed = -1; renderGame(); },
   hint() {
     if (G.over || G.hints >= 3) return;
-    const p = nextHint(G.puz, G.placed);
-    if (p === undefined || p < 0) return;
+    const h = nextHint(G.puz, G.placed);
     G.hints++;
-    const cell = G.puz.s[p];
-    placePerson(p, cell);
-    toast(`Tipp: ${personName(G.puz, p)} gehört hierhin.`);
+    G.hint = h;
+    G.sel = -1; G.armed = -1; G.clueHL = -1;
+    persist(); renderGame();
   },
   clue(arg) {
     const idx = Number(arg);
+    G.hint = null;
     G.clueHL = G.clueHL === idx ? -1 : idx;
     renderGame();
   },

@@ -272,3 +272,7 @@ h1, h2, h3 { margin: 0; }
 .confetti i { position: absolute; top: -20px; width: 14px; height: 14px; border-radius: 3px; animation: fall 2.4s linear forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+.clues .explain { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--mint); text-decoration: none; }
+.hintbox { display: flex; gap: 10px; align-items: flex-start; background: #3A2A66; border: 2px solid var(--moon); border-radius: 20px; padding: 12px 14px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--moon); }
+.hintbox .kicker { color: var(--moon); }
