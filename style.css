@@ -141,9 +141,11 @@ h1, h2, h3 { margin: 0; }
 .skulls { display: flex; align-items: center; gap: 6px; background: var(--card); border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 800; color: var(--muted); }
 .timer { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
 .gbody { flex: 1; display: flex; min-height: 0; }
-.playarea { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px 16px calc(14px + var(--safe-b)); min-width: 0; }
+.playarea { flex: 1; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px 16px calc(14px + var(--safe-b)); min-width: 0; }
 .side { width: 380px; flex-shrink: 0; background: var(--bg2); border-left: 2px solid var(--card); padding: 18px 20px calc(18px + var(--safe-b)); display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 .story { background: var(--card); border-radius: 20px; padding: 14px 16px; }
+.story .victim { display: flex; gap: 10px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 2px solid var(--line); font-size: 14px; line-height: 1.35; color: var(--soft); }
+.story .victim b { color: #FF8A8A; }
 .story p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--soft); }
 .side h2 { font-size: 18px; font-weight: 900; }
 .clues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -175,6 +177,10 @@ h1, h2, h3 { margin: 0; }
 .cell .notes { display: grid; grid-template-columns: repeat(3, 1fr); width: 88%; height: 88%; align-items: center; justify-items: center; }
 .cell .notes span { font-size: calc(var(--cell) * .2); font-weight: 900; line-height: 1; }
 .cell .x { color: #8A7BB5; display: flex; }
+.cell .x svg { width: calc(var(--cell) * .36); height: calc(var(--cell) * .36); }
+.cell .person svg { width: calc(var(--cell) * .72); height: calc(var(--cell) * .72); }
+.cell .ob svg { width: calc(var(--cell) * .68); height: calc(var(--cell) * .68); }
+.cell .ob.small svg { width: calc(var(--cell) * .3); height: calc(var(--cell) * .3); }
 @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
 @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) { .cell .person, .cell .person.wrong { animation: none; } }
@@ -193,9 +199,22 @@ h1, h2, h3 { margin: 0; }
 .tool.on { background: var(--moon); border-color: var(--moon); color: var(--bg); }
 .tool:disabled { opacity: .4; }
 
+/* Wenig Höhe (iPad quer in Safari mit Leisten) */
+@media (max-height: 900px) and (min-aspect-ratio: 1/1) {
+  .ghead { min-height: 60px; padding-top: 6px; padding-bottom: 6px; }
+  .playarea { gap: 8px; padding-top: 10px; padding-bottom: calc(10px + var(--safe-b)); }
+  .pbtn { width: 60px; padding: 2px 0; }
+  .pbtn .ring svg { width: 42px; height: 42px; }
+  .pbtn span { font-size: 12px; }
+  .tool { height: 56px; width: 88px; font-size: 13px; border-radius: 16px; }
+  .side { width: 340px; }
+  .cellinfo { min-height: 18px; font-size: 14px; }
+}
+
 /* Hochformat (iPad hochkant / Handy) */
 @media (max-aspect-ratio: 1/1) {
   .gbody { flex-direction: column; overflow-y: auto; }
+  .playarea { flex: none; overflow: visible; }
   .side { width: auto; border-left: none; border-top: 2px solid var(--card); overflow: visible; }
   .home { flex-direction: column; }
   .home aside { width: auto; }

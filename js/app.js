@@ -357,6 +357,7 @@ function helpDialog(after) {
       <li>Setze alle Verdächtigen auf den Grundriss. In jeder <b>Reihe</b> und jeder <b>Spalte</b> steht genau eine Person.</li>
       <li>Die <b>Hinweise</b> rechts verraten, wo die Personen waren. Jeder Fall hat genau eine Lösung, Raten ist nie nötig.</li>
       <li>Auf <b>gelben</b> Möbeln darf jemand stehen, sitzen oder liegen. <b>Gestreifte</b> Felder sind blockiert.</li>
+      <li>Über das <b>Opfer</b> gibt es keinen Hinweis. Wo es lag, findest du erst am Ende heraus: auf dem letzten freien Feld.</li>
       <li>Wenn alle stehen: Der Täter ist die einzige Person, die <b>allein mit dem Opfer</b> in einem Raum war.</li>
       <li>Tippe ein Feld an und dann eine Person. Mit <b>Notizen</b> merkst du dir, wer wo sein könnte, mit dem <b>Kreuz</b> markierst du Felder, wo niemand ist.</li>
       <li>Jede falsch gesetzte Person kostet einen Fehler. Nach <b>3 Fehlern</b> ist der Fall verloren.</li>
@@ -413,13 +414,29 @@ function caseLabel(diff, idx, puz, daily) {
 }
 
 function boardCellSize(n) {
+  // Erste Schätzung; fitBoard() misst danach den echten Platz
   const w = window.innerWidth, h = window.innerHeight;
   const portrait = h > w;
-  const chrome = 72 + 22 + 86 + 76 + 70; // Kopf, Info, Personen, Werkzeuge, Abstände
-  let availW = portrait ? w - 32 : w - 380 - 40;
-  let availH = portrait ? Math.min(h * 0.62, h - chrome) : h - chrome;
-  if (n > 7 && w < 900 && !portrait) availH += 20;
-  return Math.max(30, Math.floor(Math.min(availW, availH) / n) - 1);
+  const availW = portrait ? w - 32 : w - 360 - 40;
+  const availH = portrait ? h * 0.58 : h - 300;
+  return Math.max(28, Math.floor(Math.min(availW, availH) / n));
+}
+function fitBoard() {
+  const board = document.getElementById('board');
+  const area = board && board.closest('.playarea');
+  if (!area || !G) return;
+  const n = G.puz.n;
+  const cs = getComputedStyle(area);
+  const padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const padH = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const gap = parseFloat(cs.rowGap) || 12;
+  let others = 0;
+  for (const el of area.children) if (el !== board) others += el.offsetHeight;
+  const portrait = window.matchMedia('(max-aspect-ratio: 1/1)').matches;
+  const availH = (portrait ? window.innerHeight * 0.6 : area.clientHeight - padV - others - gap * (area.children.length - 1)) - 8;
+  const availW = area.clientWidth - padH - 8;
+  const cell = Math.max(26, Math.floor(Math.min(availW, availH) / n));
+  board.style.setProperty('--cell', cell + 'px');
 }
 
 function renderGame() {
@@ -513,7 +530,8 @@ function renderGame() {
         </div>
       </section>
       <aside class="side">
-        <div class="story"><div class="kicker">Der Fall</div><p>${esc(P.st)}</p></div>
+        <div class="story"><div class="kicker">Der Fall</div><p>${esc(P.st)}</p>
+          <div class="victim">${figureSVG(P.p[P.v], 40)}<span><b>Opfer: ${esc(personName(P, P.v))}</b><br>Kein Hinweis verrät, wo. Das Opfer lag auf dem letzten freien Feld.</span></div></div>
         <h2>Hinweise</h2>
         <ul class="clues">${clues}</ul>
         <div class="accuse">
@@ -523,6 +541,7 @@ function renderGame() {
       </aside>
     </div>
   </div>`;
+  fitBoard();
 }
 
 // Feld-Tipp (eigener Listener, damit Tippen auf dem Brett schnell reagiert)

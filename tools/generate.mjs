@@ -134,8 +134,9 @@ function allClues(puz, diff) {
     }
   }
   for (let r = 0; r < k; r++) add([-1, 'empty', r]);
-  // Opfer/Mörder nicht per "allein mit" verraten
-  return out.filter((cl) => !(cl[1] === 'with' && ((cl[0] === puz.v && cl[2] === puz.m) || (cl[0] === puz.m && cl[2] === puz.v))));
+  // Wie im Buch: Über das Opfer gibt es keinen Hinweis. Sein Feld ist am Ende das letzte freie.
+  const BIN = new Set(['above', 'left', 'rows', 'diag', 'same', 'nsame', 'with']);
+  return out.filter((cl) => cl[0] !== puz.v && !(BIN.has(cl[1]) && cl[2] === puz.v));
 }
 
 function weightedOrder(clues, diff) {
@@ -160,7 +161,7 @@ function buildClues(puz, diff) {
   const removed = [];
   for (const cl of shuffle(set.slice())) {
     const trial = set.filter((x) => x !== cl);
-    if (perPerson(trial).filter((x) => x === 0).length > 1) continue;
+    if (perPerson(trial).some((x, p) => x === 0 && p !== puz.v)) continue;
     if (countSolutions(puz, trial, 2) === 1) { set.splice(set.indexOf(cl), 1); removed.push(cl); }
   }
   // 3. Muss logisch lösbar sein – sonst Hinweise zurücklegen
@@ -174,7 +175,7 @@ function buildClues(puz, diff) {
   if (conf.level <= 3) {
     for (const cl of shuffle(set.slice())) {
       const trial = set.filter((x) => x !== cl);
-      if (perPerson(trial).filter((x) => x === 0).length > 1) continue;
+      if (perPerson(trial).some((x, p) => x === 0 && p !== puz.v)) continue;
       const r = solveLogic(puz, trial, conf.level);
       if (r.ok) { set.splice(set.indexOf(cl), 1); res = r; }
     }
@@ -196,7 +197,7 @@ function texts(puz) {
   const V = FIGURES[puz.p[puz.v]], M = FIGURES[puz.p[puz.m]];
   const pron = V.g === 'f' ? 'ihr' : 'ihm';
   const title = `${pick(TITLE_A)} ${any.dat}`;
-  const story = `${sc.intro} ${pick(EVENTS)} Danach lag ${V.name} reglos am Boden. Wer war allein mit ${pron}?`;
+  const story = `${sc.intro} ${pick(EVENTS)} Danach lag ${V.name} reglos am Boden. Aber wo? Und wer war allein mit ${pron}?`;
   const vroom = roomOf(puz.s[puz.v]);
   const end = `${M.name} war allein mit ${V.name} ${vroom.dat}. Das Motiv? ${M.short} wollte unbedingt ${pick(MOTIVES)}. ${pick(WAKE).replace('{V}', V.short)}`;
   return { t: title, st: story, en: end };
