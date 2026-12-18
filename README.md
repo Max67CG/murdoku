@@ -11,14 +11,13 @@ Auf dem iPad in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Danach 
 - Der Täter ist die einzige Person, die allein mit dem Opfer in einem Raum war.
 
 ## Inhalt
-- 4 × 500 Fälle (Leicht 4×4–5×5, Mittel 6×6, Schwer 7×7, Experte 8×8–9×9) plus Fall des Tages.
+- 4 × 500 Fälle (Leicht 5×5–6×6, Mittel 6×6–7×7, Schwer 7×7–8×8, Experte 8×8–9×9), höchstens 2 Hinweise pro Person, das Opfer hat keinen plus Fall des Tages.
 - Jeder Fall ist per Löser geprüft: genau eine Lösung, ohne Raten lösbar.
 - Nutzer (Leni, Sonja, Lilli, Lucy + eigene), Fortschritt bleibt lokal auf dem Gerät.
 
 ## Neue Fälle erzeugen
 ```
-node tools/generate.mjs 500          # alle Stufen
-node tools/generate.mjs 800 experte  # nur eine Stufe, mehr Fälle
+node tools/generate.mjs experte 100 9999 /tmp/neu.json   # Stufe, Anzahl, Seed, Datei
 ```
-Der Generator ist deterministisch: Mehr Fälle hängen neue hinten an, bestehende Nummern bleiben gleich.
+Alles neu erzeugen: `sh tools/build-all.sh`. Der Generator ist deterministisch (fester Seed).
 Nach dem Erzeugen in `sw.js` die Cache-Version (`murdoku-vN`) hochzählen.

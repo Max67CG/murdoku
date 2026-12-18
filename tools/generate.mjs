@@ -16,17 +16,17 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 
 // ---------- Stufen ----------
 const CONF = {
-  leicht:  { sizes: [4, 5, 5], level: 1, want: 1, types: ['room', 'on', 'floor', 'row', 'col', 'nroom', 'empty'], blocked: 0.22, walkObj: 0.25 },
-  mittel:  { sizes: [6], level: 2, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'empty'], blocked: 0.2, walkObj: 0.25 },
-  schwer:  { sizes: [7], level: 3, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.22 },
-  experte: { sizes: [8, 8, 9], level: 4, want: 3, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.2 },
+  leicht:  { sizes: [5, 5, 6], level: 1, want: 1, types: ['room', 'on', 'floor', 'row', 'col', 'nroom', 'empty'], blocked: 0.22, walkObj: 0.25 },
+  mittel:  { sizes: [6, 7], level: 2, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'empty'], blocked: 0.2, walkObj: 0.25 },
+  schwer:  { sizes: [7, 8], level: 3, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.22 },
+  experte: { sizes: [8, 9, 9], level: 4, want: 3, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.2 },
 };
 // Gewichte: direkte Hinweise in schweren Stufen seltener
 const WEIGHT = {
   leicht:  { room: 3, on: 3, floor: 1, row: 2, col: 2, nroom: 1, empty: 1 },
   mittel:  { room: 2, nroom: 2, on: 2, floor: 1, next: 3, row: 1, col: 1, same: 2, nsame: 2, diag: 2, empty: 1 },
-  schwer:  { room: 1, nroom: 2, on: 1.5, floor: 1, next: 2, row: 0.6, col: 0.6, same: 1.5, nsame: 1.5, diag: 2, above: 2, left: 2, rows: 2, alone: 1.5, with: 1.5, empty: 0.6 },
-  experte: { room: 0.6, nroom: 2, on: 1, floor: 0.8, next: 2, row: 0.4, col: 0.4, same: 1.5, nsame: 1.5, diag: 2, above: 2.5, left: 2.5, rows: 2, alone: 1.5, with: 1.5, empty: 0.5 },
+  schwer:  { room: 1.2, nroom: 1.5, on: 1.6, floor: 1, next: 2, row: 0.6, col: 0.6, same: 1.5, nsame: 1.5, diag: 2, above: 2, left: 2, rows: 2, alone: 1.5, with: 1.5, empty: 0.6 },
+  experte: { room: 1.2, nroom: 1.2, on: 1.6, floor: 0.8, next: 2, row: 0.4, col: 0.4, same: 1.5, nsame: 1.5, diag: 2, above: 2.5, left: 2.5, rows: 2, alone: 1.5, with: 1.5, empty: 0.5 },
 };
 
 // ---------- Grundriss ----------
@@ -151,7 +151,13 @@ function buildClues(puz, diff) {
   // 1. Hinzufügen, bis eindeutig (schnelle Suche)
   const set = [];
   let unique = false;
+  const per = new Array(puz.p.length).fill(0);
+  let general = 0;
   for (const cl of pool) {
+    // Beim Sammeln großzügig (max. 3), später wird auf max. 2 ausgedünnt
+    if (cl[0] >= 0 ? per[cl[0]] >= 4 : general >= 2) continue;
+    if (cl[1] === 'nroom' && set.some((x) => x[0] === cl[0] && x[1] === 'nroom')) continue;
+    if (cl[0] >= 0) per[cl[0]]++; else general++;
     set.push(cl);
     if (set.length < puz.n - 1) continue;
     if (countSolutions(puz, set, 2) === 1) { unique = true; break; }
@@ -159,7 +165,10 @@ function buildClues(puz, diff) {
   if (!unique) return null;
   // 2. Überflüssige entfernen (Eindeutigkeit bleibt)
   const removed = [];
-  for (const cl of shuffle(set.slice())) {
+  const cnt = perPerson(set);
+  // Hinweise von Personen mit vielen Hinweisen zuerst entfernen
+  const order = shuffle(set.slice()).sort((a, b) => (b[0] >= 0 ? cnt[b[0]] : 0) - (a[0] >= 0 ? cnt[a[0]] : 0));
+  for (const cl of order) {
     const trial = set.filter((x) => x !== cl);
     if (perPerson(trial).some((x, p) => x === 0 && p !== puz.v)) continue;
     if (countSolutions(puz, trial, 2) === 1) { set.splice(set.indexOf(cl), 1); removed.push(cl); }
@@ -171,6 +180,7 @@ function buildClues(puz, diff) {
     res = solveLogic(puz, set, conf.level);
   }
   if (!res.ok) return null;
+  if (perPerson(set).some((x) => x > 2)) return null;
   // 4. In leichteren Stufen nochmal ausdünnen, solange logisch lösbar
   if (conf.level <= 3) {
     for (const cl of shuffle(set.slice())) {
@@ -231,15 +241,9 @@ function generate(diff, count, seed) {
   return out;
 }
 
-const per = Number(process.argv[2] || 300);
-const only = process.argv[3];
-const seeds = { leicht: 1001, mittel: 2002, schwer: 3003, experte: 4004 };
-const dailyCount = { leicht: 53, mittel: 105, schwer: 105, experte: 105 };
-for (const d of Object.keys(CONF)) {
-  if (only && only !== d) continue;
-  const list = generate(d, per, seeds[d]);
-  writeFileSync(new URL(`../data/${d}.json`, import.meta.url), JSON.stringify(list));
-  if (process.argv[4] === "nodaily") continue;
-  const daily = generate(d, dailyCount[d], seeds[d] + 777);
-  writeFileSync(new URL(`../data/daily-${d}.json`, import.meta.url), JSON.stringify(daily));
-}
+// Aufruf: node tools/generate.mjs <set> <anzahl> <seed> <datei>
+//   set = leicht|mittel|schwer|experte, datei = Ausgabedatei (JSON)
+// Große Mengen parallel: mehrere Teile mit verschiedenen Seeds erzeugen und mit tools/merge.mjs zusammenfügen.
+const [, , diff, count, seed, file] = process.argv;
+const list = generate(diff, Number(count), Number(seed));
+writeFileSync(file, JSON.stringify(list));

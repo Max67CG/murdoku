@@ -194,7 +194,7 @@ async function renderHome() {
   }
   const levelCards = DIFFS.map((d) => {
     const done = Object.keys(UD.solved).filter((k) => k.startsWith(d.id + '-')).length;
-    const size = { leicht: '4×4 – 5×5', mittel: '6×6', schwer: '7×7', experte: '8×8 – 9×9' }[d.id];
+    const size = { leicht: '5×5 – 6×6', mittel: '6×6 – 7×7', schwer: '7×7 – 8×8', experte: '8×8 – 9×9' }[d.id];
     return `<button class="lvcard" data-act="newCase" data-arg="${d.id}" style="--c:${d.color}">
       <div class="t"><span class="chip">${size}</span><span class="playdot">${icon('play', 20)}</span></div>
       <div class="name">${d.name}</div><div class="desc">${d.desc}</div>
