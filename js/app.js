@@ -360,6 +360,7 @@ function helpDialog(after) {
       <li>Über das <b>Opfer</b> gibt es keinen Hinweis. Wo es lag, findest du erst am Ende heraus: auf dem letzten freien Feld.</li>
       <li>Wenn alle stehen: Der Täter ist die einzige Person, die <b>allein mit dem Opfer</b> in einem Raum war.</li>
       <li>Tippe einen <b>Hinweis</b> an: Dann leuchten die passenden Felder und du siehst, was genau gemeint ist. <b>Neben</b> heißt direkt darüber, darunter, links oder rechts im selben Raum, schräg zählt nicht. <b>Ganz links</b> heißt in der linken Spalte.</li>
+      <li>Mit <b>Probieren</b> kannst du wie mit Bleistift Personen zur Probe hinstellen und Felder anstreichen. Das wird nie geprüft und zählt nie als Fehler. „Probe weg“ radiert alles wieder aus.</li>
       <li>Der <b>Tipp</b> verrät keine Lösung, sondern zeigt dir, worauf du achten solltest.</li>
       <li>Tippe ein Feld an und dann eine Person. Mit <b>Notizen</b> merkst du dir, wer wo sein könnte, mit dem <b>Kreuz</b> markierst du Felder, wo niemand ist.</li>
       <li>Jede falsch gesetzte Person kostet einen Fehler. Nach <b>3 Fehlern</b> ist der Fall verloren.</li>
@@ -388,10 +389,10 @@ async function openGame(key, puz, label, diff, daily, idx = 0) {
   const saved = UD.games[key];
   G = {
     key, puz, label, diff, daily, idx,
-    placed: {}, notes: {}, crosses: {}, mistakes: 0, hints: 0, time: 0, second: false,
+    placed: {}, notes: {}, crosses: {}, trial: {}, tcross: {}, mistakes: 0, hints: 0, time: 0, second: false,
     sel: -1, armed: -1, mode: 'place', undo: [], flash: null, clueHL: -1, over: false, paused: false,
   };
-  if (saved && !UD.solved[key]) Object.assign(G, { placed: saved.placed || {}, notes: saved.notes || {}, crosses: saved.crosses || {}, mistakes: saved.mistakes || 0, hints: saved.hints || 0, hintSeen: saved.hintSeen || [], time: saved.time || 0, second: !!saved.second });
+  if (saved && !UD.solved[key]) Object.assign(G, { placed: saved.placed || {}, notes: saved.notes || {}, crosses: saved.crosses || {}, trial: saved.trial || {}, tcross: saved.tcross || {}, mistakes: saved.mistakes || 0, hints: saved.hints || 0, hintSeen: saved.hintSeen || [], time: saved.time || 0, second: !!saved.second });
   geo(puz);
   UD.started[key] = 1;
   if (!UD.solved[key]) { UD.last = key; persist(); } else saveUD();
@@ -403,11 +404,11 @@ async function openGame(key, puz, label, diff, daily, idx = 0) {
 }
 function persist() {
   if (!G || G.over) return;
-  UD.games[G.key] = { placed: G.placed, notes: G.notes, crosses: G.crosses, mistakes: G.mistakes, hints: G.hints, hintSeen: G.hintSeen || [], time: G.time, second: G.second, label: G.label };
+  UD.games[G.key] = { placed: G.placed, notes: G.notes, crosses: G.crosses, trial: G.trial, tcross: G.tcross, mistakes: G.mistakes, hints: G.hints, hintSeen: G.hintSeen || [], time: G.time, second: G.second, label: G.label };
   saveUD();
 }
 function snapshot() {
-  G.undo.push(JSON.stringify({ placed: G.placed, notes: G.notes, crosses: G.crosses }));
+  G.undo.push(JSON.stringify({ placed: G.placed, notes: G.notes, crosses: G.crosses, trial: G.trial, tcross: G.tcross }));
   if (G.undo.length > 300) G.undo.shift();
 }
 
@@ -466,7 +467,12 @@ function renderGame() {
     const o = g.obj[i];
     const person = placedAt[i] !== undefined ? placedAt[i] : (G.flash && G.flash.cell === i ? G.flash.p : -1);
     const notes = G.notes[i] || [];
-    if (person >= 0) {
+    const trialP = person < 0 ? Object.keys(G.trial).map(Number).find((p) => G.trial[p] === i) : undefined;
+    if (G.tcross[i] && person < 0) inner += `<span class="tx">${icon('cross', Math.round(cell * 0.5))}</span>`;
+    if (person < 0 && trialP !== undefined) {
+      if (o) inner += `<span class="ob small" style="opacity:.55">${objectSVG(o, Math.round(cell * 0.3))}</span>`;
+      inner += `<span class="person trial">${figureSVG(P.p[trialP], Math.round(cell * 0.72))}</span>`;
+    } else if (person >= 0) {
       if (o) inner += `<span class="ob small">${objectSVG(o, Math.round(cell * 0.32))}</span>`;
       inner += `<span class="person ${G.flash && G.flash.cell === i ? 'wrong' : ''}">${figureSVG(P.p[person], Math.round(cell * 0.72))}</span>`;
     } else if (notes.length) {
@@ -486,7 +492,8 @@ function renderGame() {
   if (G.sel >= 0) {
     const o = g.obj[G.sel];
     info = `${esc(roomInfo(P, g.room[G.sel]).name)}${o ? ' · ' + OBJECTS[o].name + (OBJECTS[o].walk ? ' (begehbar)' : ' (blockiert, hier kann niemand sein)') : ' · freier Boden'}`;
-  } else if (G.armed >= 0) info = `${esc(personName(P, G.armed))} gewählt: tippe auf ein Feld.`;
+  } else if (G.mode === 'trial') info = G.armed >= 0 ? `Probieren: ${esc(personName(P, G.armed))} zur Probe setzen. Wird nicht geprüft.` : 'Probieren: Person wählen oder Felder anstreichen. Zählt nie als Fehler.';
+  else if (G.armed >= 0) info = `${esc(personName(P, G.armed))} gewählt: tippe auf ein Feld.`;
   const people = P.p.map((id, p) => {
     const f = FIGURES[id];
     const used = G.placed[p] !== undefined;
@@ -526,9 +533,10 @@ function renderGame() {
         <div class="people">${people}</div>
         <div class="tools">
           ${tool('undo', 'undo', 'Rückgängig', false, !G.undo.length)}
-          ${tool('erase', 'erase', 'Radierer', false, false)}
+          ${G.mode === 'trial' ? tool('clearTrial', 'trash', 'Probe weg', false, !Object.keys(G.trial).length && !Object.keys(G.tcross).length) : tool('erase', 'erase', 'Radierer', false, false)}
           ${tool('notes', 'pencil', G.mode === 'notes' ? 'Notizen an' : 'Notizen', G.mode === 'notes')}
           ${tool('crossmode', 'cross', 'Kreuz', G.mode === 'cross')}
+          ${tool('trialmode', 'flask', G.mode === 'trial' ? 'Probieren an' : 'Probieren', G.mode === 'trial')}
           ${tool('hint', 'bulb', `Tipp (${hintsLeft})`, false, hintsLeft <= 0 || allPlaced)}
         </div>
       </section>
@@ -559,6 +567,19 @@ function tapCell(i) {
   const g = geo(G.puz);
   G.clueHL = -1; G.hint = null;
   const occupied = Object.values(G.placed).includes(i);
+  if (G.mode === 'trial') {
+    if (occupied || !g.walk[i]) return renderGame();
+    snapshot();
+    if (G.armed >= 0) {
+      if (G.trial[G.armed] === i) delete G.trial[G.armed]; else G.trial[G.armed] = i;
+      delete G.tcross[i];
+    } else {
+      const tp = Object.keys(G.trial).find((p) => G.trial[p] === i);
+      if (tp !== undefined) delete G.trial[tp];
+      else if (G.tcross[i]) delete G.tcross[i]; else G.tcross[i] = 1;
+    }
+    persist(); return renderGame();
+  }
   if (G.mode === 'cross') {
     if (occupied || !g.walk[i]) { G.sel = i; return renderGame(); }
     snapshot();
@@ -592,7 +613,8 @@ function placePerson(p, i) {
   if (P.s[p] === i) {
     snapshot();
     G.placed[p] = i;
-    delete G.notes[i]; delete G.crosses[i];
+    delete G.notes[i]; delete G.crosses[i]; delete G.trial[p]; delete G.tcross[i];
+    for (const q of Object.keys(G.trial)) if (G.trial[q] === i) delete G.trial[q];
     if (UD.settings.autoclean) autoClean(p, i);
     G.armed = -1; G.sel = -1;
     persist(); renderGame();
@@ -770,6 +792,7 @@ const ACTIONS = {
   person(arg) {
     if (G.over) return;
     const p = Number(arg);
+    if (G.mode === 'trial') { G.armed = G.armed === p ? -1 : p; G.sel = -1; return renderGame(); }
     if (G.sel >= 0 && !Object.values(G.placed).includes(G.sel)) {
       if (G.mode === 'notes') { toggleNote(G.sel, p); return renderGame(); }
       if (G.mode === 'place') { placePerson(p, G.sel); return; }
@@ -781,7 +804,7 @@ const ACTIONS = {
   undo() {
     if (!G.undo.length || G.over) return;
     const s = JSON.parse(G.undo.pop());
-    G.placed = s.placed; G.notes = s.notes; G.crosses = s.crosses;
+    G.placed = s.placed; G.notes = s.notes; G.crosses = s.crosses; G.trial = s.trial || {}; G.tcross = s.tcross || {};
     persist(); renderGame();
   },
   erase() {
@@ -791,6 +814,12 @@ const ACTIONS = {
     snapshot(); delete G.notes[G.sel]; delete G.crosses[G.sel]; persist(); renderGame();
   },
   notes() { G.mode = G.mode === 'notes' ? 'place' : 'notes'; renderGame(); },
+  trialmode() {
+    G.mode = G.mode === 'trial' ? 'place' : 'trial'; G.sel = -1; G.armed = -1;
+    if (G.mode === 'trial') toast('Probieren: Person wählen und auf Felder tippen. Ohne Person streichst du Felder an. Zählt nie als Fehler.');
+    renderGame();
+  },
+  clearTrial() { snapshot(); G.trial = {}; G.tcross = {}; G.armed = -1; persist(); renderGame(); },
   crossmode() { G.mode = G.mode === 'cross' ? 'place' : 'cross'; G.armed = -1; renderGame(); },
   hint() {
     if (G.over || G.hints >= 3) return;

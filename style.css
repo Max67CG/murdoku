@@ -276,3 +276,7 @@ h1, h2, h3 { margin: 0; }
 .clues .explain { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--mint); text-decoration: none; }
 .hintbox { display: flex; gap: 10px; align-items: flex-start; background: #3A2A66; border: 2px solid var(--moon); border-radius: 20px; padding: 12px 14px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--moon); }
 .hintbox .kicker { color: var(--moon); }
+
+.cell .person.trial { opacity: .6; box-shadow: 0 0 0 3px #FF9F5A; animation: none; border-radius: 50%; }
+.cell .tx { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #FF9F5A; pointer-events: none; z-index: 2; }
+.cell .tx svg { width: calc(var(--cell) * .5); height: calc(var(--cell) * .5); }
