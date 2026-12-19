@@ -16,17 +16,18 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 
 // ---------- Stufen ----------
 const CONF = {
-  leicht:  { sizes: [5, 5, 6], level: 1, want: 1, types: ['room', 'on', 'floor', 'row', 'col', 'nroom', 'empty'], blocked: 0.22, walkObj: 0.25 },
-  mittel:  { sizes: [6, 7], level: 2, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'empty'], blocked: 0.2, walkObj: 0.25 },
-  schwer:  { sizes: [7, 8], level: 3, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.22 },
-  experte: { sizes: [8, 9, 9], level: 4, want: 3, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.2 },
+  leicht:  { sizes: [5, 5, 6], level: 1, want: 1, types: ['room', 'on', 'next', 'floor', 'row', 'col', 'nroom', 'empty'], blocked: 0.22, walkObj: 0.3 },
+  mittel:  { sizes: [6, 7], level: 2, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'empty'], blocked: 0.2, walkObj: 0.3 },
+  schwer:  { sizes: [7, 8], level: 3, want: 2, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.3 },
+  experte: { sizes: [8, 9, 9], level: 4, want: 3, types: ['room', 'nroom', 'on', 'floor', 'next', 'row', 'col', 'same', 'nsame', 'diag', 'above', 'left', 'rows', 'alone', 'with', 'empty'], blocked: 0.2, walkObj: 0.28 },
 };
 // Gewichte: direkte Hinweise in schweren Stufen seltener
 const WEIGHT = {
-  leicht:  { room: 3, on: 3, floor: 1, row: 2, col: 2, nroom: 1, empty: 1 },
-  mittel:  { room: 2, nroom: 2, on: 2, floor: 1, next: 3, row: 1, col: 1, same: 2, nsame: 2, diag: 2, empty: 1 },
-  schwer:  { room: 1.2, nroom: 1.5, on: 1.6, floor: 1, next: 2, row: 0.6, col: 0.6, same: 1.5, nsame: 1.5, diag: 2, above: 2, left: 2, rows: 2, alone: 1.5, with: 1.5, empty: 0.6 },
-  experte: { room: 1.2, nroom: 1.2, on: 1.6, floor: 0.8, next: 2, row: 0.4, col: 0.4, same: 1.5, nsame: 1.5, diag: 2, above: 2.5, left: 2.5, rows: 2, alone: 1.5, with: 1.5, empty: 0.5 },
+  // Wie im Buch: meistens Möbel ("saß auf einem Stuhl", "neben einem Fenster"), Reihe/Spalte nur selten
+  leicht:  { room: 2, on: 4, next: 3, floor: 1, row: 0.25, col: 0.25, nroom: 1, empty: 0.5 },
+  mittel:  { room: 1.5, nroom: 1.5, on: 3.5, floor: 1, next: 3.5, row: 0.2, col: 0.2, same: 1.2, nsame: 1.2, diag: 1.2, empty: 0.5 },
+  schwer:  { room: 1.2, nroom: 1.2, on: 3, floor: 1, next: 3, row: 0.15, col: 0.15, same: 1.2, nsame: 1.2, diag: 1.5, above: 1.2, left: 1.2, rows: 1.2, alone: 1.2, with: 1.2, empty: 0.4 },
+  experte: { room: 1.2, nroom: 1.2, on: 3, floor: 0.8, next: 3, row: 0.1, col: 0.1, same: 1.2, nsame: 1.2, diag: 1.5, above: 1.4, left: 1.4, rows: 1.4, alone: 1.2, with: 1.2, empty: 0.4 },
 };
 
 // ---------- Grundriss ----------
@@ -95,7 +96,7 @@ function makeCase(diff, n) {
     obj[i] = code; placed++;
   }
   const nWalk = Math.round(N * conf.walkObj);
-  const walkSpots = shuffle([...cells.filter(() => R() < 0.55), ...[...Array(N).keys()].filter((i) => obj[i] === '.' && !solSet.has(i))]);
+  const walkSpots = shuffle([...cells.filter(() => R() < 0.8), ...[...Array(N).keys()].filter((i) => obj[i] === '.' && !solSet.has(i))]);
   let w = 0;
   for (const i of walkSpots) { if (w >= nWalk) break; if (obj[i] === '.') { obj[i] = pick(WALK_CODES.split('')); w++; } }
 
@@ -157,6 +158,8 @@ function buildClues(puz, diff) {
     // Beim Sammeln großzügig (max. 3), später wird auf max. 2 ausgedünnt
     if (cl[0] >= 0 ? per[cl[0]] >= 4 : general >= 2) continue;
     if (cl[1] === 'nroom' && set.some((x) => x[0] === cl[0] && x[1] === 'nroom')) continue;
+    // Reihe/Spalte höchstens zweimal pro Fall
+    if ((cl[1] === 'row' || cl[1] === 'col') && set.filter((x) => x[1] === 'row' || x[1] === 'col').length >= 2) continue;
     if (cl[0] >= 0) per[cl[0]]++; else general++;
     set.push(cl);
     if (set.length < puz.n - 1) continue;

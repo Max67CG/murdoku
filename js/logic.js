@@ -385,23 +385,28 @@ export function countSolutions(puz, clues, limit = 2) {
 }
 
 // Tipp: zeigt, worauf man achten soll, ohne die Lösung zu verraten. Nie über das Opfer.
-export function nextHint(puz, placed) {
+// seen = Personen, zu denen es schon einen Tipp gab; jeder Tipp soll etwas Neues sagen.
+export function nextHint(puz, placed, seen = []) {
   const fixed = Object.entries(placed).map(([p, c]) => [Number(p), c]);
-  const g = geo(puz);
+  const g = geo(puz), n = g.n;
   const D = initialDomains(puz, puz.c, fixed);
   fixpoint(g, D, puz.c, 3, null);
-  let best = -1, bestN = 1e9;
-  for (let p = 0; p < D.length; p++) {
-    if (placed[p] !== undefined || p === puz.v) continue;
-    const k = count(D[p]);
-    if (k > 0 && k < bestN) { bestN = k; best = p; }
+  const open = [];
+  for (let p = 0; p < D.length; p++) if (placed[p] === undefined && p !== puz.v && count(D[p]) > 0) open.push(p);
+  if (!open.length) return { p: -1, cells: [], text: 'Alle Verdächtigen stehen. Das Opfer lag in der einzigen Reihe und Spalte, in der noch niemand steht.' };
+  open.sort((a, b) => count(D[a]) - count(D[b]));
+  const fresh = open.filter((p) => !seen.includes(p));
+  const cellsOf = (p) => { const a = []; for (let i = 0; i < g.N; i++) if (D[p][i]) a.push(i); return a; };
+  if (fresh.length) {
+    const p = fresh[0], k = count(D[p]), P = personName(puz, p);
+    if (k === 1) return { p, cells: [], text: `Schau dir ${P} genau an: Mit den Hinweisen und den Personen, die schon stehen, bleibt nur noch ein einziges Feld übrig. Welches?` };
+    return { p, cells: cellsOf(p), text: `${P} kann nur noch auf ${k} Feldern stehen. Sie sind grün markiert. Welcher Hinweis schließt die anderen aus?` };
   }
-  if (best < 0) return { p: -1, cells: [], text: 'Alle Verdächtigen stehen. Das Opfer lag in der einzigen Reihe und Spalte, in der noch niemand steht.' };
-  const cells = [];
-  for (let i = 0; i < g.N; i++) if (D[best][i]) cells.push(i);
-  const P = personName(puz, best);
-  if (bestN === 1) return { p: best, cells: [], text: `Schau dir ${P} genau an: Mit den Hinweisen und den Personen, die schon stehen, bleibt nur noch ein einziges Feld übrig. Welches?` };
-  return { p: best, cells, text: `${P} kann nur noch auf ${bestN} Feldern stehen. Sie sind grün markiert. Welcher Hinweis schließt die anderen aus?` };
+  // Zu allen offenen Personen gab es schon einen Tipp: jetzt deutlicher werden (Reihe verraten)
+  const p = open[0], P = personName(puz, p);
+  const row = Math.floor(puz.s[p] / n);
+  const cells = cellsOf(p).filter((i) => Math.floor(i / n) === row);
+  return { p, cells, text: `Stärkerer Tipp: ${P} steht in der ${row + 1}. Reihe von oben. Die möglichen Felder dort sind grün markiert.` };
 }
 
 // Erklärung, was ein Hinweis genau bedeutet

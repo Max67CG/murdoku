@@ -391,7 +391,7 @@ async function openGame(key, puz, label, diff, daily, idx = 0) {
     placed: {}, notes: {}, crosses: {}, mistakes: 0, hints: 0, time: 0, second: false,
     sel: -1, armed: -1, mode: 'place', undo: [], flash: null, clueHL: -1, over: false, paused: false,
   };
-  if (saved && !UD.solved[key]) Object.assign(G, { placed: saved.placed || {}, notes: saved.notes || {}, crosses: saved.crosses || {}, mistakes: saved.mistakes || 0, hints: saved.hints || 0, time: saved.time || 0, second: !!saved.second });
+  if (saved && !UD.solved[key]) Object.assign(G, { placed: saved.placed || {}, notes: saved.notes || {}, crosses: saved.crosses || {}, mistakes: saved.mistakes || 0, hints: saved.hints || 0, hintSeen: saved.hintSeen || [], time: saved.time || 0, second: !!saved.second });
   geo(puz);
   UD.started[key] = 1;
   if (!UD.solved[key]) { UD.last = key; persist(); } else saveUD();
@@ -403,7 +403,7 @@ async function openGame(key, puz, label, diff, daily, idx = 0) {
 }
 function persist() {
   if (!G || G.over) return;
-  UD.games[G.key] = { placed: G.placed, notes: G.notes, crosses: G.crosses, mistakes: G.mistakes, hints: G.hints, time: G.time, second: G.second, label: G.label };
+  UD.games[G.key] = { placed: G.placed, notes: G.notes, crosses: G.crosses, mistakes: G.mistakes, hints: G.hints, hintSeen: G.hintSeen || [], time: G.time, second: G.second, label: G.label };
   saveUD();
 }
 function snapshot() {
@@ -535,7 +535,7 @@ function renderGame() {
       <aside class="side">
         ${G.hint ? `<div class="hintbox">${icon('bulb', 22)}<div><div class="kicker">Tipp</div>${esc(G.hint.text)}</div></div>` : ''}
         <div class="story"><div class="kicker">Der Fall</div><p>${esc(P.st)}</p>
-          <div class="victim">${figureSVG(P.p[P.v], 40)}<span><b>Opfer: ${esc(personName(P, P.v))}</b><br>Kein Hinweis verrät, wo. Das Opfer lag auf dem letzten freien Feld.</span></div></div>
+          <div class="victim">${figureSVG(P.p[P.v], 40)}<span><b>Opfer: ${esc(personName(P, P.v))}</b></span></div></div>
         <h2>Hinweise</h2>
         <ul class="clues">${clues}</ul>
         <div class="accuse">
@@ -794,7 +794,9 @@ const ACTIONS = {
   crossmode() { G.mode = G.mode === 'cross' ? 'place' : 'cross'; G.armed = -1; renderGame(); },
   hint() {
     if (G.over || G.hints >= 3) return;
-    const h = nextHint(G.puz, G.placed);
+    G.hintSeen ||= [];
+    const h = nextHint(G.puz, G.placed, G.hintSeen);
+    if (h.p >= 0) G.hintSeen.push(h.p);
     G.hints++;
     G.hint = h;
     G.sel = -1; G.armed = -1; G.clueHL = -1;
