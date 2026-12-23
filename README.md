@@ -2,7 +2,7 @@
 
 Gruselig-verspielte Krimi-Logikrätsel als kostenlose Web-App fürs iPad.
 
-**Spielen:** https://max67cg.github.io/murdoku/
+**Spielen:** https://max67cg.github.io/spukverdacht/
 Auf dem iPad in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Danach startet die App wie eine normale App und funktioniert auch offline.
 
 ## Regeln
