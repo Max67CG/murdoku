@@ -6,7 +6,7 @@ require('fs').mkdirSync('/tmp/shots', { recursive: true });
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const vp = process.argv[2] === 'portrait' ? { width: 834, height: 1194 } : { width: 1194, height: 834 };
-  const p = await b.newPage({ viewport: vp, deviceScaleFactor: 1 });
+  const p = await b.newPage({ viewport: vp, deviceScaleFactor: 1 }); await require('./testusers.cjs')(p);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });

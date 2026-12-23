@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   for (const [w, h, d, i] of [[1180, 740, 'experte', 1], [1080, 730, 'mittel', 0], [1024, 690, 'experte', 5], [820, 1100, 'experte', 2], [1366, 950, 'schwer', 0]]) {
-    const p = await b.newPage({ viewport: { width: w, height: h } });
+    const p = await b.newPage({ viewport: { width: w, height: h } }); await require('./testusers.cjs')(p);
     await p.goto('http://localhost:8123/');
     await p.evaluate(() => localStorage.clear());
     await p.reload();

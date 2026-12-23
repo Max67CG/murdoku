@@ -1,4 +1,4 @@
-// Murdoku – App (Nutzer, Übersicht, Spiel). Alles bleibt lokal auf dem Gerät.
+// Spukverdacht – App (Nutzer, Übersicht, Spiel). Alles bleibt lokal auf dem Gerät.
 import { FIGURES, OBJECTS, DIFFS, USER_COLORS, rankFor, SCENES } from './data.js';
 import { geo, roomInfo, clueText, clueCells, clueExplain, nextHint, personName } from './logic.js';
 import { figureSVG, objectSVG, icon, GHOST } from './art.js';
@@ -11,12 +11,13 @@ const fmtTime = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = 
 const nf = new Intl.NumberFormat('de-DE');
 
 // ---------- Speicher ----------
+// Die Schlüssel heißen aus alten Zeiten noch "murdoku.*". Nicht umbenennen, sonst ist der Fortschritt auf den Geräten weg.
 const META_KEY = 'murdoku.v1';
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn(e); } };
 let meta = load(META_KEY, null);
 if (!meta) {
-  meta = { users: ['Leni', 'Sonja', 'Lilli', 'Lucy'].map((name, i) => ({ id: 'u' + i + name.toLowerCase(), name, color: USER_COLORS[i] })), current: null };
+  meta = { users: [], current: null };
   save(META_KEY, meta);
 }
 const saveMeta = () => save(META_KEY, meta);
@@ -133,14 +134,14 @@ function renderUsers() {
       <path d="M880 300 q10 -10 20 0 q6 -7 12 0 q6 -7 12 0 q10 -10 20 0 q-14 -1 -22 7 q-4 -4 -10 0 q-8 -8 -22 -7 z" fill="#0F0A1E"/>
       <path d="M0 834 L0 720 Q80 690 160 716 Q260 680 340 712 Q460 676 600 708 Q740 672 860 706 Q980 676 1080 704 Q1140 690 1194 700 L1194 834 Z" fill="#150F26"/>
     </svg>
-    <div class="logo creep">Murdoku</div>
+    <div class="logo creep">Spukverdacht</div>
     <h1>Wer löst heute den Fall?</h1>
-    <p class="sub">${view.editUsers ? 'Tippe auf das rote Symbol, um jemanden zu löschen.' : 'Tippe auf deinen Namen, um weiterzuspielen.'}</p>
+    <p class="sub">${view.editUsers ? 'Tippe auf das rote Symbol, um jemanden zu löschen.' : meta.users.length ? 'Tippe auf deinen Namen, um weiterzuspielen.' : 'Leg dich zuerst als Detektivin an.'}</p>
     <div class="ugrid">${cards}
       ${view.editUsers ? '' : `<button class="ucard new" data-act="newUser"><div class="plusring">${icon('plus', 44)}</div><div class="uname">Neue Detektivin</div><div class="rank">Nutzer erstellen</div></button>`}
     </div>
     <div class="foot">
-      <button class="linkbtn" data-act="toggleEditUsers">${view.editUsers ? 'Fertig' : 'Nutzer verwalten'}</button>
+      ${meta.users.length || view.editUsers ? `<button class="linkbtn" data-act="toggleEditUsers">${view.editUsers ? 'Fertig' : 'Nutzer verwalten'}</button>` : ''}
       <div>Dein Fortschritt bleibt auf diesem iPad gespeichert.</div>
     </div>
   </div>`;
@@ -205,7 +206,7 @@ async function renderHome() {
   app.innerHTML = `<div class="screen">
     <header class="top">
       <div class="who">${avatar(U)}<div><h1>${greeting()}, ${esc(U.name)}!</h1><div class="muted" style="font-weight:700">${rankFor(n)} · ${n} ${n === 1 ? 'Fall' : 'Fälle'} gelöst</div></div></div>
-      <div class="right"><div class="brand creep">Murdoku</div>
+      <div class="right"><div class="brand creep">Spukverdacht</div>
         <button class="roundbtn" data-act="help" aria-label="Spielregeln">${icon('help')}</button>
         <button class="pill" data-act="switchUser">${icon('swap', 20)} Nutzer wechseln</button></div>
     </header>

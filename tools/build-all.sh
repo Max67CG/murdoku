@@ -2,8 +2,8 @@
 # Erzeugt alle Fälle parallel in Teilen (Seeds fest, damit das Ergebnis reproduzierbar ist)
 set -e
 cd "$(dirname "$0")/.."
-mkdir -p /tmp/murdoku-parts
-P=/tmp/murdoku-parts
+mkdir -p /tmp/spuk-parts
+P=/tmp/spuk-parts
 run() { node tools/generate.mjs "$1" "$2" "$3" "$P/$4.json"; }
 # Teile: Stufe Anzahl Seed Name
 {

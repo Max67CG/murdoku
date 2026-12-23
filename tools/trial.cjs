@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1024, height: 690 } });
+  const p = await b.newPage({ viewport: { width: 1024, height: 690 } }); await require('./testusers.cjs')(p);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8123/'); await p.evaluate(() => localStorage.clear()); await p.reload();
   await p.click('.ucard >> nth=0'); await p.click('.lvcard >> nth=1'); await p.waitForSelector('.board');
